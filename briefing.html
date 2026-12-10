@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>원트부동산 매물조회기 | 자동 연결</title>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+      background: #f8f9fa;
+      color: #111111;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e4e4e7;
+      border-radius: 16px;
+      padding: 32px 24px;
+      width: 100%;
+      max-width: 380px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+    }
+    .logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: #111111;
+      color: #ffffff;
+      font-size: 24px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+    p { font-size: 13.5px; color: #52525b; line-height: 1.5; margin-bottom: 18px; }
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid #e4e4e7;
+      border-top-color: #111111;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .status { font-size: 12.5px; color: #71717a; word-break: keep-all; }
+    .btn {
+      display: none;
+      margin-top: 16px;
+      width: 100%;
+      padding: 12px;
+      background: #111111;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .direct-link {
+      display: none;
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: #2563eb;
+      text-decoration: underline;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">W</div>
+    <h1>원트부동산 매물조회기</h1>
+    <div class="spinner" id="spinner"></div>
+    <p id="message">사무실 PC 서버에 자동 연결 중입니다...</p>
+    <div class="status" id="status">최신 접속 주소를 불러오는 중</div>
+    <button class="btn" id="retryBtn" onclick="connectServer()">다시 연결 시도</button>
+    <a class="direct-link" id="directLink" href="#">직접 이동하기</a>
+  </div>
+
+  <script>
+    const OWNER = "uwonmin22-dotcom";
+    const REPO = "Want-Realty";
+    const FILE_PATH = "briefing_url.json";
+
+    async function fetchLatestServerInfo() {
+      // 1순위: GitHub Contents API (Pages 빌드 대기 없이 커밋 즉시 1초 내 최신 주소 반영)
+      try {
+        const apiRes = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE_PATH}?t=${Date.now()}`,
+          { cache: "no-store", headers: { "Accept": "application/vnd.github+json" } }
+        );
+        if (apiRes.ok) {
+          const meta = await apiRes.json();
+          if (meta && meta.content) {
+            const decoded = atob(meta.content.replace(/\n/g, ""));
+            const bytes = Uint8Array.from(decoded, c => c.charCodeAt(0));
+            const text = new TextDecoder("utf-8").decode(bytes);
+            const parsed = JSON.parse(text);
+            if (parsed && parsed.url) return parsed;
+          }
+        }
+      } catch (e) {}
+
+      // 2순위: 같은 도메인의 정적 briefing_url.json 폴백
+      const res = await fetch(`./${FILE_PATH}?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("주소 정보를 찾을 수 없습니다.");
+      return await res.json();
+    }
+
+    async function connectServer() {
+      const msgEl = document.getElementById("message");
+      const statusEl = document.getElementById("status");
+      const retryBtn = document.getElementById("retryBtn");
+      const directLink = document.getElementById("directLink");
+      const spinner = document.getElementById("spinner");
+
+      retryBtn.style.display = "none";
+      directLink.style.display = "none";
+      spinner.style.display = "block";
+      msgEl.textContent = "사무실 PC 서버에 자동 연결 중입니다...";
+      statusEl.textContent = "최신 접속 주소 확인 중...";
+
+      try {
+        const data = await fetchLatestServerInfo();
+        if (!data || !data.url) {
+          spinner.style.display = "none";
+          msgEl.innerHTML = "사무실 PC 서버가 아직 최초 연결되지 않았습니다.";
+          statusEl.textContent = "사무실 PC에서 자동 실행 설정을 완료하면 바로 연결됩니다.";
+          retryBtn.style.display = "block";
+          return;
+        }
+
+        statusEl.textContent = "서버 응답 확인 중... (최근 갱신: " + (data.updated_at || "-") + ")";
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        try {
+          const health = await fetch(data.url + "/api/health", {
+            method: "GET",
+            mode: "cors",
+            cache: "no-store",
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (health.ok) {
+            statusEl.textContent = "연결 성공! 매물조회기로 이동합니다.";
+            window.location.replace(data.url);
+            return;
+          }
+        } catch (e) {
+          clearTimeout(timer);
+        }
+
+        spinner.style.display = "none";
+        msgEl.innerHTML = "사무실 PC 서버가 꺼져 있거나<br>재부팅 중입니다.";
+        statusEl.textContent = "사무실 PC가 켜지면 5초마다 자동으로 재연결됩니다.";
+        retryBtn.style.display = "block";
+        directLink.href = data.url;
+        directLink.textContent = "수동으로 주소 열기 (" + data.url + ")";
+        directLink.style.display = "inline-block";
+        setTimeout(connectServer, 5000);
+      } catch (err) {
+        spinner.style.display = "none";
+        msgEl.textContent = "서버 주소 정보를 불러오지 못했습니다.";
+        statusEl.textContent = err.message;
+        retryBtn.style.display = "block";
+      }
+    }
+
+    connectServer();
+  </script>
+</body>
+</html>
