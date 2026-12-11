@@ -716,32 +716,35 @@ function doPost(e) {
     return `${num.slice(0, 3)}-${num.slice(3, 7)}-${num.slice(7, 11)}`;
   }
 
-  // 텍스트 내 포함된 전화번호를 하이픈 형태로 변환 (상호/이름이 함께 섞여있어도 안전하게 변환)
+  // 텍스트 내 포함된 전화번호를 하이픈 형태로 변환 (상호/이름/띄어쓰기가 함께 섞여있어도 안전하게 변환)
   function formatPhoneInText(text) {
     if (!text || typeof text !== 'string') return '';
-    const trimmed = text.trim();
-    if (!trimmed) return '';
+    if (!text.trim()) return text;
 
-    // 만약 순수 숫자, 공백, 하이픈만으로 이루어진 경우
-    if (/^[\d\s\-]+$/.test(trimmed)) {
-      return formatPhoneNumber(trimmed);
+    // 순수 숫자, 하이픈만으로 이루어진 단일 전화번호인 경우에만 formatPhoneNumber 적용
+    // (띄어쓰기가 포함된 경우 뒤따르는 이름/메모 입력을 방해하지 않도록 공백을 유지)
+    if (/^[\d\-]+$/.test(text)) {
+      const digitsOnly = text.replace(/[^0-9]/g, '');
+      if (digitsOnly.length <= 12) {
+        return formatPhoneNumber(text);
+      }
     }
 
     let res = text;
     // 1) 050X 안심번호 (12자리: 0507-****-**** 또는 11자리)
-    res = res.replace(/(^|[^\d-])(050\d)(\d{4})(\d{4})([^\d-]|$)/g, '$1$2-$3-$4$5');
-    res = res.replace(/(^|[^\d-])(050\d)(\d{3})(\d{4})([^\d-]|$)/g, '$1$2-$3-$4$5');
+    res = res.replace(/(^|[^\d-])(050\d)(\d{4})(\d{4})(?![\d-])/g, '$1$2-$3-$4');
+    res = res.replace(/(^|[^\d-])(050\d)(\d{3})(\d{4})(?![\d-])/g, '$1$2-$3-$4');
 
     // 2) 02 서울 (10자리 or 9자리)
-    res = res.replace(/(^|[^\d-])(02)(\d{4})(\d{4})([^\d-]|$)/g, '$1$2-$3-$4$5');
-    res = res.replace(/(^|[^\d-])(02)(\d{3})(\d{4})([^\d-]|$)/g, '$1$2-$3-$4$5');
+    res = res.replace(/(^|[^\d-])(02)(\d{4})(\d{4})(?![\d-])/g, '$1$2-$3-$4');
+    res = res.replace(/(^|[^\d-])(02)(\d{3})(\d{4})(?![\d-])/g, '$1$2-$3-$4');
 
     // 3) 010, 070, 011~019, 031~064 (11자리 or 10자리)
-    res = res.replace(/(^|[^\d-])(0[1-9]\d)(\d{4})(\d{4})([^\d-]|$)/g, '$1$2-$3-$4$5');
-    res = res.replace(/(^|[^\d-])(0[1-9]\d)(\d{3})(\d{4})([^\d-]|$)/g, '$1$2-$3-$4$5');
+    res = res.replace(/(^|[^\d-])(0[1-9]\d)(\d{4})(\d{4})(?![\d-])/g, '$1$2-$3-$4');
+    res = res.replace(/(^|[^\d-])(0[1-9]\d)(\d{3})(\d{4})(?![\d-])/g, '$1$2-$3-$4');
 
     // 4) 1588 등 8자리 전국대표번호
-    res = res.replace(/(^|[^\d-])(1[5-8]\d{2})(\d{4})([^\d-]|$)/g, '$1$2-$3$4');
+    res = res.replace(/(^|[^\d-])(1[5-8]\d{2})(\d{4})(?![\d-])/g, '$1$2-$3');
 
     return res;
   }
@@ -1569,23 +1572,31 @@ function doPost(e) {
     moveInDetailText.addEventListener('input', updateCalculations);
 
     // 연락처 입력 필드에 자동 하이픈 및 키 이벤트 바인딩
-
-    // 연락처 입력 필드에 자동 하이픈 및 키 이벤트 바인딩
     function attachPhoneNumberAutoHyphen(inputEl) {
       if (!inputEl) return;
+      let isComposing = false;
 
-      function applyFormat() {
+      function applyFormat(e) {
+        // 한글 조합 중에는 값을 강제로 덮어쓰지 않음 (ㅇ유유유 등 자모 분리 방지)
+        if (isComposing || (e && e.isComposing)) {
+          updateCalculations();
+          return;
+        }
+
         const rawVal = inputEl.value;
-        if (!rawVal) return;
+        if (!rawVal) {
+          updateCalculations();
+          return;
+        }
 
-        // 숫자, 하이픈, 공백만으로 구성된 경우 (전화번호 단독 입력)
-        if (/^[\d\s\-]+$/.test(rawVal)) {
-          let prevCursor = null;
-          try {
-            prevCursor = inputEl.selectionStart;
-          } catch (e) {}
+        let prevCursor = null;
+        try {
+          prevCursor = inputEl.selectionStart;
+        } catch (err) {}
+        const prevLen = rawVal.length;
 
-          const prevLen = rawVal.length;
+        // 순수 숫자, 하이픈만으로 구성된 경우 (공백 없음: 전화번호 단독 입력 중)
+        if (/^[\d\-]+$/.test(rawVal) && rawVal.replace(/[^0-9]/g, '').length <= 12) {
           const formatted = formatPhoneNumber(rawVal);
           if (formatted !== rawVal) {
             inputEl.value = formatted;
@@ -1599,22 +1610,30 @@ function doPost(e) {
                   inputEl.setSelectionRange(newPos, newPos);
                 }
               }
-            } catch (e) {}
+            } catch (err) {}
           }
         } else {
-          // 이름이나 상호가 섞여 있는 경우
+          // 띄어쓰기나 이름/상호가 함께 입력된 경우 (끝 띄어쓰기 및 텍스트 100% 보존)
           const formatted = formatPhoneInText(rawVal);
           if (formatted !== rawVal) {
             inputEl.value = formatted;
+            try {
+              if (prevCursor !== null) {
+                const diff = formatted.length - prevLen;
+                const newPos = Math.max(0, Math.min(formatted.length, prevCursor + diff));
+                inputEl.setSelectionRange(newPos, newPos);
+              }
+            } catch (err) {}
           }
         }
         updateCalculations();
       }
 
-      // Backspace로 하이픈 앞 숫자를 자연스럽게 지우도록 보정
+      // Backspace로 하이픈 앞 숫자를 자연스럽게 지우도록 보정 (단독 전화번호 입력일 때만)
       inputEl.addEventListener('keydown', (e) => {
-        if (e.key === 'Backspace') {
+        if (e.key === 'Backspace' && !isComposing && !e.isComposing) {
           try {
+            if (!/^[\d\-]+$/.test(inputEl.value)) return;
             const selStart = inputEl.selectionStart;
             const selEnd = inputEl.selectionEnd;
             if (selStart === selEnd && selStart > 0) {
@@ -1632,18 +1651,26 @@ function doPost(e) {
         }
       });
 
-      // 입력 이벤트 (input, keyup, change, blur, compositionend, paste)
+      // 한글 IME 조합 상태 추적
+      inputEl.addEventListener('compositionstart', () => {
+        isComposing = true;
+      });
+      inputEl.addEventListener('compositionend', (e) => {
+        isComposing = false;
+        applyFormat(e);
+      });
+
+      // 입력 이벤트 (input, keyup, change, blur, paste)
       inputEl.addEventListener('input', applyFormat);
       inputEl.addEventListener('keyup', (e) => {
-        if ((e.key >= '0' && e.key <= '9') || e.key === 'Backspace') {
-          applyFormat();
+        if (!isComposing && !e.isComposing && ((e.key >= '0' && e.key <= '9') || e.key === 'Backspace')) {
+          applyFormat(e);
         }
       });
       inputEl.addEventListener('change', applyFormat);
       inputEl.addEventListener('blur', applyFormat);
-      inputEl.addEventListener('compositionend', applyFormat);
       inputEl.addEventListener('paste', () => {
-        setTimeout(applyFormat, 10);
+        setTimeout(() => applyFormat(), 10);
       });
     }
 
