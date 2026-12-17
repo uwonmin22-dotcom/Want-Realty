@@ -83,37 +83,42 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!IS_GITHUB_PAGES) return "";
     if (cachedApiBaseUrl && !forceRefresh) return cachedApiBaseUrl;
 
-    // 1순위: GitHub Contents API (Pages 캐시 없이 1초 내 최신 회의 PC 주소 조회)
-    try {
-      const apiRes = await fetch(
-        `https://api.github.com/repos/${PORTAL_OWNER}/${PORTAL_REPO}/contents/${PORTAL_FILE}?t=${Date.now()}`,
-        { cache: "no-store", headers: { Accept: "application/vnd.github+json" } }
-      );
-      if (apiRes.ok) {
-        const meta = await apiRes.json();
-        if (meta && meta.content) {
-          const decoded = atob(meta.content.replace(/\n/g, ""));
-          const bytes = Uint8Array.from(decoded, (c) => c.charCodeAt(0));
-          const parsed = JSON.parse(new TextDecoder("utf-8").decode(bytes));
-          if (parsed && parsed.url) {
-            cachedApiBaseUrl = parsed.url.replace(/\/+$/, "");
-            return cachedApiBaseUrl;
-          }
-        }
-      }
-    } catch (e) {}
+    const ts = Date.now();
+    const candidates = [];
 
-    // 2순위: 같은 도메인 briefing_url.json 폴백
-    try {
-      const res = await fetch(`./${PORTAL_FILE}?t=${Date.now()}`, { cache: "no-store" });
-      if (res.ok) {
-        const parsed = await res.json();
-        if (parsed && parsed.url) {
-          cachedApiBaseUrl = parsed.url.replace(/\/+$/, "");
-          return cachedApiBaseUrl;
-        }
-      }
-    } catch (e) {}
+    // 3곳 동시 조회 (단순 GET 요청으로 카톡 인앱 브라우저 호환성 극대화 + 가장 최신 updated_at 선택)
+    const tasks = [
+      // 1. raw.githubusercontent.com (Rate Limit 없음, 커밋 즉시 반영)
+      fetch(`https://raw.githubusercontent.com/${PORTAL_OWNER}/${PORTAL_REPO}/main/${PORTAL_FILE}?t=${ts}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d && d.url) candidates.push(d); })
+        .catch(() => {}),
+      // 2. 같은 도메인 briefing_url.json (가장 안정적)
+      fetch(`./${PORTAL_FILE}?t=${ts}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d && d.url) candidates.push(d); })
+        .catch(() => {}),
+      // 3. GitHub Contents API (캐시 없음)
+      fetch(`https://api.github.com/repos/${PORTAL_OWNER}/${PORTAL_REPO}/contents/${PORTAL_FILE}?t=${ts}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((meta) => {
+          if (meta && meta.content) {
+            const decoded = atob(meta.content.replace(/\n/g, ""));
+            const bytes = Uint8Array.from(decoded, (c) => c.charCodeAt(0));
+            const d = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+            if (d && d.url) candidates.push(d);
+          }
+        })
+        .catch(() => {}),
+    ];
+
+    await Promise.allSettled(tasks);
+
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+      cachedApiBaseUrl = candidates[0].url.replace(/\/+$/, "");
+      return cachedApiBaseUrl;
+    }
 
     return cachedApiBaseUrl;
   }
@@ -133,16 +138,20 @@ document.addEventListener("DOMContentLoaded", () => {
       // Cloudflare 터널 만료(530/502/503) 시 최신 주소 재조회 후 1회 자동 재시도
       if (res.status === 530 || res.status === 502 || res.status === 503) {
         const refreshed = await resolveApiBaseUrl(true);
-        if (refreshed && refreshed !== base) {
+        if (refreshed) {
           return await fetch(`${refreshed}${path}`, options);
         }
       }
       return res;
     } catch (err) {
-      // 네트워크 오류(재부팅으로 기존 터널 DNS 만료 등) 시 최신 주소 자동 재조회 후 1회 재시도
+      // 네트워크 오류(재부팅으로 기존 터널 DNS 만료 등) 시 최신 주소 자동 재조회 후 1회 자동 재시도
       const refreshed = await resolveApiBaseUrl(true);
-      if (refreshed && refreshed !== base) {
-        return await fetch(`${refreshed}${path}`, options);
+      if (refreshed) {
+        try {
+          return await fetch(`${refreshed}${path}`, options);
+        } catch (err2) {
+          throw new Error("사무실 PC 서버와 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+        }
       }
       throw new Error("사무실 PC 서버와 연결할 수 없습니다. 회의테이블 PC 전원을 확인해 주세요.");
     }
