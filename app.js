@@ -1266,20 +1266,28 @@ function doPost(e) {
         if (btnRoomDown) btnRoomDown.disabled = !hasR;
       }
 
-      // 11. 인근 지하철역 (칩버튼 명칭으로 간략화: 예 '서초역')
-      if (subwayStationInput && data.subway) {
+      // 11. 인근 지하철역 (정확 일치 우선 매칭 — 신반포역→반포역 등 부분일치 오작동 방지, 빈 값 시 초기화)
+      if (subwayStationInput) {
+        const targetSubway = String(data.subway || '').trim();
         let matchedStation = '';
         if (subwayChips) {
-          subwayChips.querySelectorAll('.chip-mini').forEach(chip => {
-            chip.classList.remove('active');
-            const stationName = chip.dataset.subway;
-            if (data.subway.includes(stationName) && !matchedStation) {
-              matchedStation = stationName;
-              chip.classList.add('active');
+          const chips = Array.from(subwayChips.querySelectorAll('.chip-mini'));
+          chips.forEach(chip => chip.classList.remove('active'));
+          if (targetSubway) {
+            // 1순위: 정확 일치 (예: '신반포역' === '신반포역')
+            let matchedChip = chips.find(chip => chip.dataset.subway === targetSubway);
+            // 2순위: 역명 긴 순으로 포함 일치 (예: '신반포역 도보 3분' -> '신반포역')
+            if (!matchedChip) {
+              const sortedChips = [...chips].sort((a, b) => (b.dataset.subway || '').length - (a.dataset.subway || '').length);
+              matchedChip = sortedChips.find(chip => targetSubway.includes(chip.dataset.subway));
             }
-          });
+            if (matchedChip) {
+              matchedStation = matchedChip.dataset.subway;
+              matchedChip.classList.add('active');
+            }
+          }
         }
-        subwayStationInput.value = matchedStation || data.subway;
+        subwayStationInput.value = matchedStation || targetSubway;
       }
 
       // 12. 부동산(중개사) 연락처는 사용자 요청에 따라 채우지 않음 (공란 유지)

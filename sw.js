@@ -1,5 +1,5 @@
 // 원트답사장 - Service Worker for PWA
-const CACHE_NAME = 'want-dapsa-v39';
+const CACHE_NAME = 'want-dapsa-v40';
 const STATIC_ASSETS = [
   './',
   './index.html',

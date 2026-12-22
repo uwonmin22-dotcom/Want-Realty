@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import math
 import logging
 from typing import Optional, Dict, Any
 from fastapi import FastAPI, Query, HTTPException, Request
@@ -36,14 +37,81 @@ DEFAULT_COOKIE_STR = (
 
 DEFAULT_ATTEST = "YGYpPCLsTyvgMT99PZpsUEukxFIakb4LLVnN-iWwfTJsoB--AnfHyGrbbTksFodM73zXQ8CNeweXtpyKjun3XgVKqXrmIAoToYOKU6-hdGH6sgstAVbaCw"
 
-ALL_SUBWAY_STATIONS = [
-    '강남역', '교대역', '서초역', '방배역', '양재역', '양재시민의숲역',
-    '남부터미널역', '고속터미널역', '잠원역', '반포역', '신반포역', '사평역',
-    '내방역', '이수역', '신논현역', '논현역', '신사역', '압구정역', '압구정로데오역',
-    '청담역', '강남구청역', '학동역', '언주역', '역삼역', '선릉역',
-    '삼성역', '봉은사역', '삼성중앙역', '선정릉역', '한티역', '도곡역',
-    '대치역', '학여울역', '대청역', '일원역', '수서역', '매봉역', '개포동역', '구룡역'
-]
+# 서초구 / 강남구 전체 지하철역 실제 좌표 (네이버 지도 기준 위도, 경도)
+SUBWAY_STATION_COORDS = {
+    '강남역': (37.497953, 127.027624),
+    '교대역': (37.493973, 127.014639),
+    '서초역': (37.491852, 127.007702),
+    '방배역': (37.481496, 126.997667),
+    '양재역': (37.484552, 127.033940),
+    '양재시민의숲역': (37.469913, 127.038396),
+    '남부터미널역': (37.484928, 127.016284),
+    '고속터미널역': (37.504905, 127.004975),
+    '잠원역': (37.512967, 127.011629),
+    '반포역': (37.508221, 127.011741),
+    '신반포역': (37.503496, 126.996033),
+    '사평역': (37.504381, 127.015073),
+    '내방역': (37.487612, 126.993461),
+    '이수역': (37.485390, 126.982135),
+    '신논현역': (37.504570, 127.024871),
+    '논현역': (37.511129, 127.021360),
+    '신사역': (37.516565, 127.020601),
+    '압구정역': (37.526330, 127.028513),
+    '압구정로데오역': (37.527394, 127.040572),
+    '청담역': (37.519490, 127.053922),
+    '강남구청역': (37.517173, 127.041300),
+    '학동역': (37.514253, 127.031618),
+    '언주역': (37.507323, 127.033909),
+    '역삼역': (37.500643, 127.036376),
+    '선릉역': (37.504585, 127.049280),
+    '삼성역': (37.508864, 127.063162),
+    '봉은사역': (37.514250, 127.060230),
+    '삼성중앙역': (37.512946, 127.052932),
+    '선정릉역': (37.510138, 127.043412),
+    '한티역': (37.496215, 127.052894),
+    '도곡역': (37.490924, 127.055399),
+    '대치역': (37.494587, 127.063442),
+    '학여울역': (37.496739, 127.071669),
+    '대청역': (37.493608, 127.079541),
+    '일원역': (37.484233, 127.084225),
+    '수서역': (37.487456, 127.102134),
+    '매봉역': (37.487038, 127.046921),
+    '개포동역': (37.489182, 127.066495),
+    '구룡역': (37.487009, 127.059345),
+}
+
+ALL_SUBWAY_STATIONS = list(SUBWAY_STATION_COORDS.keys())
+
+def find_nearest_subway(lat, lng, max_km: float = 3.0) -> str:
+    """위도/경도 좌표에서 직선 거리가 가장 가까운 지하철역 반환"""
+    try:
+        lat_f = float(lat)
+        lng_f = float(lng)
+    except (TypeError, ValueError):
+        return ""
+    if not (33.0 <= lat_f <= 39.0 and 124.0 <= lng_f <= 132.0):
+        return ""
+    best_st = ""
+    best_dist = float("inf")
+    cos_lat = math.cos(math.radians(lat_f))
+    for st, (s_lat, s_lng) in SUBWAY_STATION_COORDS.items():
+        d_lat = (lat_f - s_lat) * 111.32
+        d_lng = (lng_f - s_lng) * 111.32 * cos_lat
+        dist_km = math.hypot(d_lat, d_lng)
+        if dist_km < best_dist:
+            best_dist = dist_km
+            best_st = st
+    return best_st if best_dist <= max_km else ""
+
+def extract_subway_from_text(feature: str, desc: str) -> str:
+    """좌표가 없을 때만 보조로 사용: 긴 역명 우선 + 텍스트 내 가장 먼저 등장한 역 선택 (html 전체 검색 배제)"""
+    sorted_stations = sorted(ALL_SUBWAY_STATIONS, key=len, reverse=True)
+    pattern = re.compile("|".join(re.escape(st) for st in sorted_stations))
+    for text in (feature or "", desc or ""):
+        m = pattern.search(text)
+        if m:
+            return m.group(0)
+    return ""
 
 DONG_CODE_MAP = {
     "1165010800": ("서초구", "서초동"),
@@ -153,7 +221,9 @@ class NaverRealEstateFetcher:
                     return {
                         "buildingName": resolved_building,
                         "fullAddress": item.get("fullAddress", ""),
-                        "roadAddress": item.get("englishAddress", "")
+                        "roadAddress": item.get("englishAddress", ""),
+                        "lat": item.get("y", ""),
+                        "lng": item.get("x", "")
                     }
         except Exception as e:
             logger.warning(f"Building search error for {query}: {e}")
@@ -437,12 +507,15 @@ class NaverRealEstateFetcher:
         if has_room and room_count == 0:
             room_count = 1
 
-        # ★ 지하철역: 칩버튼 단독 명칭으로 간략화 (예: '서초역')
+        # ★ 지하철역: 1순위 매물 실제 좌표 기반 최단거리 역 / 2순위 특징->본문 내 최초 언급 역 (html 전체 검색 배제)
         simplified_subway = ""
-        for st in ALL_SUBWAY_STATIONS:
-            if st in desc or st in feature or st in html:
-                simplified_subway = st
-                break
+        coords = article_detail.get("coordinates") or {}
+        lat = coords.get("yCoordinate") or building_info.get("lat")
+        lng = coords.get("xCoordinate") or building_info.get("lng")
+        if lat and lng:
+            simplified_subway = find_nearest_subway(lat, lng)
+        if not simplified_subway:
+            simplified_subway = extract_subway_from_text(feature, desc)
 
         # ★ 비고/비공개 메모는 사용자 요청에 따라 공란 유지 ("")
         memo_text = ""
