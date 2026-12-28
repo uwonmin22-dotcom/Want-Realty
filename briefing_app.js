@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", () => {
     maintenance: document.getElementById("f_maintenance"),
     totalMonthly: document.getElementById("f_total_monthly"),
     toilet: document.getElementById("f_toilet"),
+    toiletCount: document.getElementById("f_toilet_count"),
     buildingParking: document.getElementById("f_building_parking"),
     parkingType: document.getElementById("f_parking_type"),
     parkingCount: document.getElementById("f_parking_count"),
@@ -57,6 +58,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const headerCopyBtnText = document.getElementById("headerCopyBtnText");
 
   const groupContractSpace = document.getElementById("group_contract_space");
+  const groupToiletCount = document.getElementById("group_toilet_count");
   const groupDirection = document.getElementById("group_direction");
   const groupMoveIn = document.getElementById("group_move_in");
   const groupViolation = document.getElementById("group_violation");
@@ -284,6 +286,9 @@ document.addEventListener("DOMContentLoaded", () => {
     fields.maintenance.value = f.maintenance || "";
     fields.totalMonthly.value = f.total_monthly || "";
     fields.toilet.value = f.toilet || "";
+    if (fields.toiletCount) {
+      fields.toiletCount.value = f.toilet_count || "";
+    }
     fields.buildingParking.value = f.building_parking || "자주식 0대 기계식 0대";
     fields.parkingType.value = f.parking_type || "무료";
     if (f.parking_type === "불가") {
@@ -350,6 +355,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (searchInstaCheckbox) searchInstaCheckbox.checked = enabled;
 
     if (groupContractSpace) groupContractSpace.style.display = enabled ? "block" : "none";
+    if (groupToiletCount) groupToiletCount.style.display = enabled ? "block" : "none";
     if (groupDirection) groupDirection.style.display = enabled ? "block" : "none";
     if (groupMoveIn) groupMoveIn.style.display = enabled ? "block" : "none";
     if (groupViolation) groupViolation.style.display = enabled ? "block" : "none";
@@ -373,6 +379,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const f = lastArticleData.fields;
       if (fields.contractSpace && !fields.contractSpace.value.trim()) {
         fields.contractSpace.value = f.contract_space || f.space || "";
+      }
+      if (fields.toiletCount && !fields.toiletCount.value.trim()) {
+        fields.toiletCount.value = f.toilet_count || "";
       }
       if (fields.direction && !fields.direction.value.trim()) {
         fields.direction.value = formatKoreanDirection(f.direction || "");
@@ -487,6 +496,7 @@ document.addEventListener("DOMContentLoaded", () => {
         `[ 월세+관리비 ] ${fields.totalMonthly.value.trim()}`,
         "",
         `[ 화장실구조 ] ${fields.toilet.value.trim()}`,
+        `[ 화장실개수 ] ${(fields.toiletCount ? fields.toiletCount.value : "").trim()}`,
         `[ 건물주차정보 ] ${bldParking}`,
         `[ 주차가능대수 ] ${parkAvail}`,
         `[ E / V ] ${fields.ev.value.trim()}`,

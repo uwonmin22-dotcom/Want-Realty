@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./briefing_style.css?v=20261217_v2">
+  <link rel="stylesheet" href="./briefing_style.css?v=20261228_toilet_count">
   <style>
     /* 매물 정보 폼 전체 좌우 2열 그리드 비율 4.5 : 5.5 강제 적용 */
     .form-grid {
@@ -229,6 +229,12 @@
               <input type="text" id="f_toilet" class="form-control" placeholder="외부 / 분리 또는 내부 / 분리">
             </div>
 
+            <!-- 화장실개수 (인스타 모드 전용: 화장실구조 바로 아래) -->
+            <div id="group_toilet_count" class="form-group half-width insta-only-item" style="display: none;">
+              <label for="f_toilet_count" class="form-label">[ 화장실개수 ]</label>
+              <input type="text" id="f_toilet_count" class="form-control" placeholder="예: 2개 (미기재 시 공란)">
+            </div>
+
             <!-- 10. 건물주차정보 -->
             <div class="form-group half-width">
               <label for="f_building_parking" class="form-label">[ 건물주차정보 ]</label>
@@ -407,6 +413,6 @@
     </div>
   </div>
 
-  <script src="./briefing_app.js?v=20261217_v2"></script>
+  <script src="./briefing_app.js?v=20261228_toilet_count"></script>
 </body>
 </html>
