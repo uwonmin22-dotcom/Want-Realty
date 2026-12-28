@@ -23,6 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
     floor: document.getElementById("f_floor"),
     contractSpace: document.getElementById("f_contract_space"),
     space: document.getElementById("f_space"),
+    tradeType: document.getElementById("f_trade_type"),
     deposit: document.getElementById("f_deposit"),
     rent: document.getElementById("f_rent"),
     maintenance: document.getElementById("f_maintenance"),
@@ -281,6 +282,10 @@ document.addEventListener("DOMContentLoaded", () => {
       fields.contractSpace.value = f.contract_space || f.space || "";
     }
     fields.space.value = f.space || "";
+    syncAreaFieldsFormat(isInstaMode);
+    if (fields.tradeType) {
+      fields.tradeType.value = f.trade_type || "임대(월세)";
+    }
     fields.deposit.value = f.deposit || "";
     fields.rent.value = f.rent || "";
     fields.maintenance.value = f.maintenance || "";
@@ -333,18 +338,64 @@ document.addEventListener("DOMContentLoaded", () => {
   function formatKoreanDirection(val) {
     if (!val) return "";
     const s = val.trim();
+    if (!s || s === "확인필요") return s;
+
+    let result = s;
     const m = s.match(/^([A-Za-z]+)(\s*\(.*?\))?$/);
     if (m) {
       const code = m[1].toUpperCase();
       const base = m[2] || "";
       if (DIR_MAP[code]) {
-        return `${DIR_MAP[code]}${base}`;
+        result = `${DIR_MAP[code]}${base}`;
       }
+    } else if (DIR_MAP[s.toUpperCase()]) {
+      result = DIR_MAP[s.toUpperCase()];
     }
-    if (DIR_MAP[s.toUpperCase()]) {
-      return DIR_MAP[s.toUpperCase()];
+
+    // 기준 괄호가 없는 방향(예: '남동향')에는 '(주출입문 기준)' 자동 부착
+    if (result && !result.includes("(") && result !== "확인필요") {
+      return `${result} (주출입문 기준)`;
+    }
+    return result;
+  }
+
+  // 인스타 모드용 면적 포맷팅: "18.9평 (62.59㎡)" -> "62.59㎡ (약 18.9평)"
+  function formatInstaArea(val) {
+    if (!val) return "";
+    const s = val.trim();
+    if (/^[0-9.,]+\s*㎡\s*\(약\s*[0-9.,]+\s*평\)$/.test(s)) {
+      return s;
+    }
+    const m1 = s.match(/^([0-9.,]+)\s*평\s*\(\s*([0-9.,]+)\s*㎡\s*\)$/);
+    if (m1) {
+      return `${m1[2]}㎡ (약 ${m1[1]}평)`;
+    }
+    const m2 = s.match(/^([0-9.,]+)\s*㎡\s*\(\s*(?:약\s*)?([0-9.,]+)\s*평\s*\)$/);
+    if (m2) {
+      return `${m2[1]}㎡ (약 ${m2[2]}평)`;
     }
     return s;
+  }
+
+  // 일반 모드용 면적 포맷팅: "62.59㎡ (약 18.9평)" -> "18.9평 (62.59㎡)"
+  function formatNormalArea(val) {
+    if (!val) return "";
+    const s = val.trim();
+    const m = s.match(/^([0-9.,]+)\s*㎡\s*\(\s*(?:약\s*)?([0-9.,]+)\s*평\s*\)$/);
+    if (m) {
+      return `${m[2]}평 (${m[1]}㎡)`;
+    }
+    return s;
+  }
+
+  function syncAreaFieldsFormat(instaEnabled) {
+    const fn = instaEnabled ? formatInstaArea : formatNormalArea;
+    if (fields.space && fields.space.value.trim()) {
+      fields.space.value = fn(fields.space.value);
+    }
+    if (fields.contractSpace && fields.contractSpace.value.trim()) {
+      fields.contractSpace.value = fn(fields.contractSpace.value);
+    }
   }
 
   // 인스타 모드 토글 제어 함수 ("활성화 되어있을때 현재 열림매물 가져오기 작동할수있게")
@@ -394,6 +445,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
+    syncAreaFieldsFormat(enabled);
     updatePreview();
   }
 
@@ -487,9 +539,10 @@ document.addEventListener("DOMContentLoaded", () => {
         "",
         `[ 매물주소 ] ${instaAddr}`,
         `[ 층수/총층수 ] ${fields.floor.value.trim()}`,
-        `[ 임대평수 ] ${(fields.contractSpace ? fields.contractSpace.value : fields.space.value).trim()}`,
-        `[ 전용평수 ] ${fields.space.value.trim()}`,
+        `[ 임대평수 ] ${formatInstaArea(fields.contractSpace ? fields.contractSpace.value : fields.space.value)}`,
+        `[ 전용평수 ] ${formatInstaArea(fields.space.value)}`,
         "",
+        `[ 거래형태 ] ${(fields.tradeType ? fields.tradeType.value : "임대(월세)").trim()}`,
         `[ 보증금 ] ${fields.deposit.value.trim()}`,
         `[ 월차임 ] ${fields.rent.value.trim()}`,
         `[ 관리비 ] ${fields.maintenance.value.trim()}`,
@@ -538,6 +591,7 @@ document.addEventListener("DOMContentLoaded", () => {
       `[ 빌딩이름 ] ${fields.building.value.trim()}`,
       `[ 층수/총층수 ] ${fields.floor.value.trim()}`,
       `[ 전용평수 ] ${fields.space.value.trim()}`,
+      `[ 거래형태 ] ${(fields.tradeType ? fields.tradeType.value : "임대(월세)").trim()}`,
       `[ 보증금 ] ${fields.deposit.value.trim()}`,
       `[ 월차임 ] ${fields.rent.value.trim()}`,
       `[ 관리비 ] ${fields.maintenance.value.trim()}`,
