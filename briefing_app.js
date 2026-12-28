@@ -303,7 +303,7 @@ document.addEventListener("DOMContentLoaded", () => {
       fields.parkingCount.value = f.parking_count || "1대";
     }
     fields.ev.value = f.ev || "있음";
-    fields.roomCount.value = f.room_count || "0";
+    fields.roomCount.value = formatRoomCount(f.room_count);
     fields.buildingUse.value = f.building_use || "확인필요";
 
     if (fields.direction) {
@@ -397,6 +397,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (fields.contractSpace && fields.contractSpace.value.trim()) {
       fields.contractSpace.value = fn(fields.contractSpace.value);
     }
+  }
+
+  function formatRoomCount(val) {
+    const s = (val === null || val === undefined ? "" : String(val)).trim();
+    if (!s) return "0개";
+    if (/^\d+$/.test(s)) return `${s}개`;
+    return s;
   }
 
   function normalizeTradeType(val) {
@@ -562,7 +569,7 @@ document.addEventListener("DOMContentLoaded", () => {
         `[ 건물주차정보 ] ${bldParking}`,
         `[ 주차가능대수 ] ${parkAvail}`,
         `[ E / V ] ${fields.ev.value.trim()}`,
-        `[ 룸개수 ] ${fields.roomCount.value.trim()}`,
+        `[ 룸개수 ] ${formatRoomCount(fields.roomCount.value)}`,
         `[ 건축물용도 ] ${fields.buildingUse.value.trim()}`,
         `[ 방향 ] ${(fields.direction ? formatKoreanDirection(fields.direction.value) : "").trim()}`,
         `[ 입주가능일 ] ${(fields.moveIn ? fields.moveIn.value : "즉시입주 협의 가능").trim()}`,
@@ -608,7 +615,7 @@ document.addEventListener("DOMContentLoaded", () => {
       `[ 건물주차정보 ] ${bldParking}`,
       `[ 주차가능대수 ] ${parkAvail}`,
       `[ E / V ] ${fields.ev.value.trim()}`,
-      `[ 룸개수 ] ${fields.roomCount.value.trim()}`,
+      `[ 룸개수 ] ${formatRoomCount(fields.roomCount.value)}`,
       `[ 건축물용도 ] ${fields.buildingUse.value.trim()}`,
       `[ 지하철역 ] ${fields.subway.value.trim()}`,
       `[ 사용승인일 ] ${fields.approvalDate.value.trim()}`,
