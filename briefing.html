@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./briefing_style.css?v=20261228_v2_trade_area">
+  <link rel="stylesheet" href="./briefing_style.css?v=20261228_v3_area_label">
   <style>
     /* 매물 정보 폼 전체 좌우 2열 그리드 비율 4.5 : 5.5 강제 적용 */
     .form-grid {
@@ -187,22 +187,22 @@
               <input type="text" id="f_floor" class="form-control" placeholder="예: 2층 / 15층">
             </div>
 
-            <!-- 임대평수 (인스타 체크 시 전용평수 위에 표시 및 활성화) -->
+            <!-- 계약면적 (인스타 체크 시 전용면적 위에 표시 및 활성화) -->
             <div id="group_contract_space" class="form-group half-width insta-only-item" style="display: none;">
-              <label for="f_contract_space" class="form-label">[ 임대평수 ]</label>
-              <input type="text" id="f_contract_space" class="form-control" placeholder="예: 102.9평 (340㎡)">
+              <label for="f_contract_space" class="form-label">[ 계약면적 ]</label>
+              <input type="text" id="f_contract_space" class="form-control" placeholder="예: 62.59㎡ (약 18.9평)">
             </div>
 
-            <!-- 4. 전용평수 -->
+            <!-- 4. 전용면적 -->
             <div class="form-group half-width">
-              <label for="f_space" class="form-label">[ 전용평수 ]</label>
+              <label for="f_space" class="form-label">[ 전용면적 ]</label>
               <input type="text" id="f_space" class="form-control" placeholder="예: 26.0평 (85.84㎡)">
             </div>
 
-            <!-- 거래형태 (보증금 입력란 위) -->
-            <div id="group_trade_type" class="form-group full-width">
+            <!-- 거래형태 (인스타 모드 전용: 보증금 입력란 위) -->
+            <div id="group_trade_type" class="form-group full-width insta-only-item" style="display: none;">
               <label for="f_trade_type" class="form-label">[ 거래형태 ]</label>
-              <input type="text" id="f_trade_type" class="form-control" value="임대(월세)" placeholder="예: 임대(월세)">
+              <input type="text" id="f_trade_type" class="form-control" value="월세" placeholder="예: 월세">
             </div>
 
             <!-- 5. 보증금 -->
@@ -419,6 +419,6 @@
     </div>
   </div>
 
-  <script src="./briefing_app.js?v=20261228_v2_trade_area"></script>
+  <script src="./briefing_app.js?v=20261228_v3_area_label"></script>
 </body>
 </html>
